@@ -33,19 +33,22 @@ export function useChallenge({
 } = {}) {
   const [preferences, setPreferences] = useState(readPreferences);
   const [clock, setClock] = useState(() => Date.now());
-  const [year, setYear] = useState(() =>
-    Number(toLocalDate(now ?? clock, preferences.timeZone).slice(0, 4))
-  );
+  // null follows the calendar, so an app left open over New Year moves to the new year.
+  const [openedYear, setOpenedYear] = useState(null);
+  const currentYear = Number(toLocalDate(now ?? clock, preferences.timeZone).slice(0, 4));
+  const refresh = useCallback(() => setClock(Date.now()), []);
   useEffect(() => {
     if (now !== undefined) return;
-    const refresh = () => setClock(Date.now());
     const interval = setInterval(refresh, 30000);
     window.addEventListener('focus', refresh);
+    // Installed apps resume without a focus event on some phones.
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       clearInterval(interval);
       window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
     };
-  }, [now]);
+  }, [now, refresh]);
   useEffect(() => {
     try {
       localStorage.setItem(PREFS_KEY, JSON.stringify(preferences));
@@ -57,7 +60,7 @@ export function useChallenge({
     const value = Number(next);
     if (!isChallengeYear(value)) return;
     if (controlledYear !== undefined) onYearChange?.(value);
-    else setYear(value);
+    else setOpenedYear(value === currentYear ? null : value);
   };
   const setTimeZone = useCallback((timeZone) => {
     toLocalDate(0, timeZone);
@@ -71,12 +74,13 @@ export function useChallenge({
   return {
     ...createChallengeModel({
       records,
-      year: controlledYear ?? year,
+      year: controlledYear ?? openedYear ?? currentYear,
       timeZone: preferences.timeZone,
       now: now ?? clock,
       availableYears,
     }),
     setSelectedYear,
+    refresh,
     trainingGoal: preferences.trainingGoal,
     setTrainingGoal,
     setTimeZone,

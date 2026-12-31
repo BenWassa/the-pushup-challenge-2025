@@ -90,15 +90,18 @@ test('journal survives a new reader and preserves exact operation identity witho
   const key = journalKey('demo-project', 'owner', 2027);
   const operation = createAddOperation(input, 'owner', 2027, 'recoverable-set', 1000);
   writePending(storage, key, 'owner', 2027, operation);
-  assert.deepEqual(readPending(storage, key, 'owner', 2027), operation);
-  assert.equal(readPending(storage, key, 'other', 2027), null);
-  assert.equal(readPending(storage, key, 'owner', 2026), null);
+  assert.deepEqual(
+    readPending(storage, key, 'owner', 2027).map((entry) => entry.operation),
+    [operation]
+  );
+  assert.deepEqual(readPending(storage, key, 'other', 2027), []);
+  assert.deepEqual(readPending(storage, key, 'owner', 2026), []);
   clearPending(storage, key);
-  assert.equal(readPending(storage, key, 'owner', 2027), null);
+  assert.deepEqual(readPending(storage, key, 'owner', 2027), []);
   assert.throws(() => writePending(null, key, 'owner', 2027, operation), {
     code: 'invalid-journal',
   });
-  assert.equal(readPending(null, key, 'owner', 2027), null);
+  assert.deepEqual(readPending(null, key, 'owner', 2027), []);
 });
 
 test('fictional seed creation instants precede a newly logged set for reliable undo ordering', () => {
@@ -134,9 +137,12 @@ test('confirming one journaled operation does not discard another tab change', a
   writePending(storage, key, 'owner', 2027, first);
   writePending(storage, key, 'owner', 2027, second);
   clearPending(storage, key, first.operationId);
-  assert.deepEqual(readPending(storage, key, 'owner', 2027), second);
+  assert.deepEqual(
+    readPending(storage, key, 'owner', 2027).map((entry) => entry.operation),
+    [second]
+  );
   clearPending(storage, key, second.operationId);
-  assert.equal(readPending(storage, key, 'owner', 2027), null);
+  assert.deepEqual(readPending(storage, key, 'owner', 2027), []);
 });
 
 test('malformed IANA metadata blocks edit but allows a safe owner tombstone', () => {

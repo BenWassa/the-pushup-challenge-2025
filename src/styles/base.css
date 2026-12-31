@@ -245,6 +245,11 @@ footer a {
 .error p {
   margin: var(--sp-1) 0;
 }
+.unsaved-sets {
+  margin: var(--sp-1) 0;
+  padding-left: var(--sp-4);
+  list-style: disc;
+}
 .notice button {
   margin-top: var(--sp-2);
 }
