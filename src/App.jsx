@@ -5,6 +5,7 @@ import { useChallenge } from './hooks/useChallenge';
 import { createChallengeModel } from './utils/challengeModel';
 import { getDemoFixture } from './data/demoFixture';
 import Home from './components/home/Home';
+import UnsavedSets from './components/app/UnsavedSets';
 import BrandMark from './components/home/BrandMark';
 import HomeSkeleton from './components/home/HomeSkeleton';
 import Settings from './components/app/Settings';
@@ -183,14 +184,12 @@ export default function App() {
     });
     registration.waiting.postMessage({ type: 'SKIP_WAITING' });
   };
-  const add = (amount) =>
-    data.add({
-      amount,
-      localDate: challenge.today,
-      phase: challenge.day.phase,
-      challengeYear: selectedYear,
-      timeZone: challenge.timeZone,
-    });
+  const add = (amount) => {
+    const result = data.add({ amount });
+    // The set is dated at the tap; bring the screen to the same day if midnight has just passed.
+    calendar.refresh();
+    return result;
+  };
   return (
     <div
       className={`app-shell ${auth.user || auth.loading ? 'signed-in' : ''}`}
@@ -258,22 +257,41 @@ export default function App() {
                 </p>
               </aside>
             )}
+            {data.unsavable.length > 0 && (
+              <div className="error" role="alert">
+                <UnsavedSets
+                  items={data.unsavable}
+                  title={(count) => `${count} could not be saved`}
+                />
+                <p>
+                  That year is closed and no longer accepts changes, so this cannot be retried. Note
+                  it down if you want to keep it.
+                </p>
+                <div className="actions">
+                  <button onClick={data.dismissUnsavable}>Dismiss</button>
+                </div>
+              </div>
+            )}
             {data.error && (
               <div className="error" role="alert">
                 <p>{data.error}</p>
-                {data.pendingOperation && (
-                  <p>
-                    Unconfirmed. Retry this operation to avoid duplicates. Dismissing does not undo
-                    a possible save. Check confirmed history before logging it again.
-                  </p>
+                {unresolved && (
+                  <>
+                    <UnsavedSets items={data.unsaved} title={(count) => `${count} not saved yet`} />
+                    <p>
+                      Not counted in your total. Retry sends everything in order, without
+                      duplicates. Dismiss gives up on the first one only and does not undo a
+                      possible save. Check History before logging it again.
+                    </p>
+                  </>
                 )}
                 <div className="actions">
                   <button disabled={saving || (!online && !auth.isDemoMode)} onClick={data.retry}>
                     Retry
                   </button>
-                  {data.discardPending && data.pendingOperation && (
+                  {unresolved && (
                     <button disabled={saving} onClick={data.discardPending}>
-                      Dismiss retry
+                      {data.unsaved.length > 1 ? 'Dismiss first' : 'Dismiss retry'}
                     </button>
                   )}
                 </div>
